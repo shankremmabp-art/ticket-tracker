@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TicketTracker.Api", "TicketTracker.Api\TicketTracker.Api.csproj", "{A82AE98A-56F7-414E-A5A2-2F6F395B636E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TicketTracker.Tests", "TicketTracker.Tests\TicketTracker.Tests.csproj", "{3E3434B3-4EB8-4AAE-82C9-083F1054EA57}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A82AE98A-56F7-414E-A5A2-2F6F395B636E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A82AE98A-56F7-414E-A5A2-2F6F395B636E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A82AE98A-56F7-414E-A5A2-2F6F395B636E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A82AE98A-56F7-414E-A5A2-2F6F395B636E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3E3434B3-4EB8-4AAE-82C9-083F1054EA57}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3E3434B3-4EB8-4AAE-82C9-083F1054EA57}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3E3434B3-4EB8-4AAE-82C9-083F1054EA57}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3E3434B3-4EB8-4AAE-82C9-083F1054EA57}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
