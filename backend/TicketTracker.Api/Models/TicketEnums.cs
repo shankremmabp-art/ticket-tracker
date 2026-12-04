@@ -26,6 +26,22 @@ public enum TicketPriority
 /// </summary>
 public static class TicketEnumExtensions
 {
+    private static readonly Dictionary<string, TicketStatus> StatusMap =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["open"] = TicketStatus.Open,
+            ["in_progress"] = TicketStatus.InProgress,
+            ["closed"] = TicketStatus.Closed
+        };
+
+    private static readonly Dictionary<string, TicketPriority> PriorityMap =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["low"] = TicketPriority.Low,
+            ["medium"] = TicketPriority.Medium,
+            ["high"] = TicketPriority.High
+        };
+
     public static string ToApiString(this TicketStatus status) => status switch
     {
         TicketStatus.Open => "open",
@@ -34,13 +50,21 @@ public static class TicketEnumExtensions
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown ticket status.")
     };
 
-    public static TicketStatus ParseTicketStatus(string value) => value switch
+    public static bool TryParseTicketStatus(string? value, out TicketStatus status)
     {
-        "open" => TicketStatus.Open,
-        "in_progress" => TicketStatus.InProgress,
-        "closed" => TicketStatus.Closed,
-        _ => throw new ArgumentException($"Invalid status value '{value}'.", nameof(value))
-    };
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            status = default;
+            return false;
+        }
+
+        return StatusMap.TryGetValue(value.Trim(), out status);
+    }
+
+    public static TicketStatus ParseTicketStatus(string value) =>
+        TryParseTicketStatus(value, out var status)
+            ? status
+            : throw new ArgumentException($"Invalid status value '{value}'.", nameof(value));
 
     public static string ToApiString(this TicketPriority priority) => priority switch
     {
@@ -50,11 +74,19 @@ public static class TicketEnumExtensions
         _ => throw new ArgumentOutOfRangeException(nameof(priority), priority, "Unknown ticket priority.")
     };
 
-    public static TicketPriority ParseTicketPriority(string value) => value switch
+    public static bool TryParseTicketPriority(string? value, out TicketPriority priority)
     {
-        "low" => TicketPriority.Low,
-        "medium" => TicketPriority.Medium,
-        "high" => TicketPriority.High,
-        _ => throw new ArgumentException($"Invalid priority value '{value}'.", nameof(value))
-    };
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            priority = default;
+            return false;
+        }
+
+        return PriorityMap.TryGetValue(value.Trim(), out priority);
+    }
+
+    public static TicketPriority ParseTicketPriority(string value) =>
+        TryParseTicketPriority(value, out var priority)
+            ? priority
+            : throw new ArgumentException($"Invalid priority value '{value}'.", nameof(value));
 }

@@ -1,11 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
 using TicketTracker.Api.Data;
+using TicketTracker.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// 1. Database (Entity Framework Core + SQL Server)
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
@@ -15,6 +17,11 @@ if (string.IsNullOrWhiteSpace(connectionString))
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
 
+// 2. Application Services (Dependency Injection)
+builder.Services.AddScoped<ITicketService, TicketService>();
+
+// 3. Controllers, JSON enum serialization, and RFC 7807 ProblemDetails
+builder.Services.AddProblemDetails();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
@@ -22,23 +29,65 @@ builder.Services.AddControllers()
             new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false));
     });
 
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+// 4. Strict CORS policy for the local React frontend
+const string FrontendCorsPolicy = "FrontendDevOrigin";
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? ["http://localhost:5173", "http://localhost:3000"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(FrontendCorsPolicy, policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+            .WithHeaders("Content-Type", "Accept");
+    });
+});
+
+// 5. Swagger / OpenAPI
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Support Ticket Tracker API",
+        Version = "v1",
+        Description = "ASP.NET Core Web API for managing support tickets."
+    });
+});
+
+// TODO(security): Add authentication/authorization (e.g., JWT/cookie auth) and rate limiting
+// before deploying to production. Omitted from the core MVP per assessment spec ("Nice to have").
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Global exception handler returns safe ProblemDetails JSON without leaking stack traces or SQL details.
+app.UseExceptionHandler();
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    await next();
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseHttpsRedirection();
+}
 
-app.UseHttpsRedirection();
-
+app.UseCors(FrontendCorsPolicy);
 app.UseAuthorization();
-
 app.MapControllers();
 
 app.Run();
+
+// Expose Program for integration testing if needed.
+public partial class Program;
