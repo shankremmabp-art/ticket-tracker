@@ -29,11 +29,13 @@ builder.Services.AddControllers()
             new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false));
     });
 
-// 4. Strict CORS policy for the local React frontend
+// 4. Strict CORS policy for the React frontend (local dev and deployed origin)
 const string FrontendCorsPolicy = "FrontendDevOrigin";
-var allowedOrigins = builder.Configuration
+var allowedOrigins = (builder.Configuration
     .GetSection("Cors:AllowedOrigins")
-    .Get<string[]>() ?? ["http://localhost:5173", "http://localhost:3000"];
+    .Get<string[]>() ?? ["http://localhost:5173", "http://localhost:3000"])
+    .Select(origin => origin.TrimEnd('/'))
+    .ToArray();
 
 builder.Services.AddCors(options =>
 {
@@ -62,6 +64,16 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Apply pending EF Core migrations automatically when running against SQL Server / Azure SQL.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (db.Database.IsSqlServer())
+    {
+        await db.Database.MigrateAsync();
+    }
+}
+
 // Global exception handler returns safe ProblemDetails JSON without leaking stack traces or SQL details.
 app.UseExceptionHandler();
 
@@ -73,7 +85,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
