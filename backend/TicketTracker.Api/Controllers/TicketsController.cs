@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TicketTracker.Api.DTOs;
 using TicketTracker.Api.Models;
@@ -95,11 +96,13 @@ public sealed class TicketsController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new support ticket.
+    /// Creates a new support ticket (signed-in users only).
     /// </summary>
     [HttpPost]
+    [Authorize]
     [ProducesResponseType(typeof(TicketDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<TicketDto>> Create(
         [FromBody] CreateTicketRequest request,
         CancellationToken cancellationToken)
@@ -109,11 +112,13 @@ public sealed class TicketsController : ControllerBase
     }
 
     /// <summary>
-    /// Fully updates an existing ticket.
+    /// Fully updates an existing ticket (signed-in users only).
     /// </summary>
     [HttpPut("{id:int}")]
+    [Authorize]
     [ProducesResponseType(typeof(TicketDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<TicketDto>> Update(
         int id,
@@ -125,11 +130,13 @@ public sealed class TicketsController : ControllerBase
     }
 
     /// <summary>
-    /// Partially updates an existing ticket (for example, changing only its status).
+    /// Partially updates an existing ticket (signed-in users only).
     /// </summary>
     [HttpPatch("{id:int}")]
+    [Authorize]
     [ProducesResponseType(typeof(TicketDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<TicketDto>> Patch(
         int id,
@@ -152,10 +159,12 @@ public sealed class TicketsController : ControllerBase
     }
 
     /// <summary>
-    /// Deletes a ticket by ID.
+    /// Deletes a ticket by ID (signed-in users only).
     /// </summary>
     [HttpDelete("{id:int}")]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {

@@ -62,13 +62,18 @@ dotnet run --project backend/TicketTracker.Api --launch-profile http
 
 | Method | Route | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/tickets?status=&search=&page=1&pageSize=10` | Paginated list with optional `status` filter (`open`, `in_progress`, `closed`) and case-insensitive `search` by title |
-| `GET` | `/api/tickets/summary` | Ticket counts per `status` and per `priority` (aggregated in SQL via `GROUP BY`) |
-| `GET` | `/api/tickets/{id}` | Get ticket by ID (`404 ProblemDetails` if missing) |
-| `POST` | `/api/tickets` | Create a ticket (`201 Created` or `400 ValidationProblemDetails`) |
-| `PUT` | `/api/tickets/{id}` | Full update of a ticket |
-| `PATCH` | `/api/tickets/{id}` | Partial update (e.g., changing status) |
-| `DELETE` | `/api/tickets/{id}` | Delete a ticket (`204 No Content` or `404 ProblemDetails`) |
+| `GET` | `/api/auth/csrf` | Issues an antiforgery cookie and returns `{ csrf_token }` for state-changing requests |
+| `POST` | `/api/auth/register` | Registers a user (PBKDF2-SHA512 salted hash) and sets an `HttpOnly` JWT cookie |
+| `POST` | `/api/auth/login` | Signs in a user and sets an `HttpOnly` JWT cookie |
+| `POST` | `/api/auth/logout` | Clears the authentication cookie |
+| `GET` | `/api/auth/me` | Returns the signed-in user (`401` if unauthenticated) |
+| `GET` | `/api/tickets?status=&search=&page=1&pageSize=10` | Public paginated list with optional `status` filter and case-insensitive `search` by title |
+| `GET` | `/api/tickets/summary` | Public ticket counts per `status` and per `priority` (aggregated in SQL via `GROUP BY`) |
+| `GET` | `/api/tickets/{id}` | Public get ticket by ID (`404 ProblemDetails` if missing) |
+| `POST` | `/api/tickets` | Create a ticket (signed-in users only; `401` if anonymous, `400` on validation errors) |
+| `PUT` | `/api/tickets/{id}` | Full update of a ticket (signed-in users only) |
+| `PATCH` | `/api/tickets/{id}` | Partial update, e.g., changing status (signed-in users only) |
+| `DELETE` | `/api/tickets/{id}` | Delete a ticket (signed-in users only; `204 No Content` or `404 ProblemDetails`) |
 
 ### 3. Run Automated Backend Tests
 
@@ -113,7 +118,8 @@ npm run build
 
 ## Assumptions
 
-* **Single-team support workspace without login:** Authentication/RBAC was omitted from this core implementation because the assessment lists login as an optional "Nice to have". Before production deployment, authentication (e.g., JWT/cookie auth) and rate limiting should be added (marked with `TODO(security)` in `Program.cs`).
+* **JWT-based authentication (`HttpOnly` cookie + CSRF token):** Public users can view tickets and summary metrics, while creating, editing, or deleting tickets requires signing in (via `/api/auth/register` or `/api/auth/login`). JWTs are stored in `HttpOnly` cookies (never `localStorage`) with `HS256` signature validation and `X-XSRF-TOKEN` CSRF protection on mutations. In Production, `Jwt__Key` (at least 32 bytes) must be provided via environment variables or secret manager; in local Development, an ephemeral CSPRNG key is generated if unset. Rate limiting on auth endpoints is noted as a `TODO(security)` in `Program.cs`.
+* **Sequential display numbering vs. SQL `IDENTITY` IDs:** The UI displays a 1-based sequential serial number per page (`#1, #2, #3...`) so deleted rows do not leave visual numbering gaps, while API calls still target each ticket's immutable SQL Server primary key `id`.
 * **Timestamps in UTC:** `created_at` and `updated_at` are managed server-side in UTC inside `AppDbContext.SaveChangesAsync` so clients cannot spoof timestamps and `created_at` remains immutable on updates.
 * **Title search uses parameterized `LIKE %term%`:** Escapes SQL wildcard characters (`\`, `%`, `_`, `[`) so user search input containing `%` or `_` is matched literally.
 * **Enum values are case-insensitive on query strings (`?status=in_progress`), strict string values in JSON bodies:** Integer enum values are rejected in JSON payloads so clients must pass valid status/priority names.

@@ -1,5 +1,8 @@
 import type {
+  AuthCredentialsInput,
+  AuthUser,
   CreateTicketInput,
+  CsrfTokenResponse,
   PagedResult,
   ProblemDetails,
   Ticket,
@@ -9,6 +12,9 @@ import type {
 } from '../types/ticket'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+
+// Stored strictly in memory (never localStorage/sessionStorage).
+let cachedCsrfToken: string | null = null
 
 export class ApiRequestError extends Error {
   public readonly status: number
@@ -46,25 +52,119 @@ async function parseErrorResponse(response: Response): Promise<ApiRequestError> 
   }
 }
 
+async function ensureCsrfToken(): Promise<string> {
+  if (cachedCsrfToken) {
+    return cachedCsrfToken
+  }
+
+  const response = await fetch(buildUrl('/api/auth/csrf'), {
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) {
+    throw await parseErrorResponse(response)
+  }
+
+  const data = (await response.json()) as CsrfTokenResponse
+  cachedCsrfToken = data.csrf_token
+  return cachedCsrfToken
+}
+
+async function request(
+  path: string,
+  init?: RequestInit,
+  query?: URLSearchParams,
+): Promise<Response> {
+  const method = (init?.method ?? 'GET').toUpperCase()
+  const isMutation =
+    method === 'POST' ||
+    method === 'PUT' ||
+    method === 'PATCH' ||
+    method === 'DELETE'
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+  }
+
+  if (isMutation) {
+    headers['X-XSRF-TOKEN'] = await ensureCsrfToken()
+  }
+
+  const response = await fetch(buildUrl(path, query), {
+    ...init,
+    credentials: 'include',
+    headers: {
+      ...headers,
+      ...(init?.headers as Record<string, string> | undefined),
+    },
+  })
+
+  if (!response.ok) {
+    if (response.status === 400 && isMutation) {
+      // Refresh CSRF token in case user identity changed.
+      cachedCsrfToken = null
+    }
+    throw await parseErrorResponse(response)
+  }
+
+  return response
+}
+
 async function requestJson<T>(
   path: string,
   init?: RequestInit,
   query?: URLSearchParams,
 ): Promise<T> {
-  const response = await fetch(buildUrl(path, query), {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
+  const response = await request(path, init, query)
+  return (await response.json()) as T
+}
+
+export async function getCurrentUser(
+  signal?: AbortSignal,
+): Promise<AuthUser | null> {
+  const response = await fetch(buildUrl('/api/auth/me'), {
+    signal,
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
   })
 
+  if (response.status === 401) {
+    return null
+  }
   if (!response.ok) {
     throw await parseErrorResponse(response)
   }
 
-  return (await response.json()) as T
+  return (await response.json()) as AuthUser
+}
+
+export async function registerUser(
+  input: AuthCredentialsInput,
+): Promise<AuthUser> {
+  const user = await requestJson<AuthUser>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  // Identity changed -> invalidate cached CSRF token so next mutation gets a user-bound token.
+  cachedCsrfToken = null
+  return user
+}
+
+export async function loginUser(
+  input: AuthCredentialsInput,
+): Promise<AuthUser> {
+  const user = await requestJson<AuthUser>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  cachedCsrfToken = null
+  return user
+}
+
+export async function logoutUser(): Promise<void> {
+  await request('/api/auth/logout', { method: 'POST' })
+  cachedCsrfToken = null
 }
 
 export async function listTickets(
@@ -108,12 +208,5 @@ export async function patchTicket(
 }
 
 export async function deleteTicket(id: number): Promise<void> {
-  const response = await fetch(buildUrl(`/api/tickets/${id}`), {
-    method: 'DELETE',
-    headers: { Accept: 'application/json' },
-  })
-
-  if (!response.ok) {
-    throw await parseErrorResponse(response)
-  }
+  await request(`/api/tickets/${id}`, { method: 'DELETE' })
 }

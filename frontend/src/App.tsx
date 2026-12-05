@@ -2,14 +2,21 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   createTicket,
   deleteTicket,
+  getCurrentUser,
   getTicketSummary,
   listTickets,
+  loginUser,
+  logoutUser,
   patchTicket,
+  registerUser,
 } from './api/ticketsApi'
+import { AuthPanel } from './components/AuthPanel'
 import { CreateTicketForm } from './components/CreateTicketForm'
 import { SummaryPanel } from './components/SummaryPanel'
 import { TicketList } from './components/TicketList'
 import type {
+  AuthCredentialsInput,
+  AuthUser,
   CreateTicketInput,
   PagedResult,
   Ticket,
@@ -21,6 +28,9 @@ import './App.css'
 const PAGE_SIZE = 6
 
 export default function App() {
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+
   const [statusFilter, setStatusFilter] = useState<TicketStatus | ''>('')
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -34,6 +44,25 @@ export default function App() {
   const [summaryLoading, setSummaryLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busyTicketId, setBusyTicketId] = useState<number | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setAuthLoading(true)
+    void getCurrentUser(controller.signal)
+      .then((currentUser) => {
+        setUser(currentUser)
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return
+        }
+        setUser(null)
+      })
+      .finally(() => {
+        setAuthLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -106,6 +135,25 @@ export default function App() {
     await Promise.all([loadTickets(), loadSummary()])
   }
 
+  async function handleLogin(input: AuthCredentialsInput) {
+    const signedIn = await loginUser(input)
+    setUser(signedIn)
+    setError(null)
+  }
+
+  async function handleRegister(input: AuthCredentialsInput) {
+    const createdUser = await registerUser(input)
+    setUser(createdUser)
+    setError(null)
+  }
+
+  async function handleLogout() {
+    await logoutUser()
+    setUser(null)
+    // Reload to clear all in-memory client state cleanly on sign-out.
+    window.location.href = '/'
+  }
+
   async function handleCreate(input: CreateTicketInput) {
     await createTicket(input)
     setPage(1)
@@ -148,6 +196,8 @@ export default function App() {
     }
   }
 
+  const canEdit = user !== null
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -167,6 +217,14 @@ export default function App() {
         </button>
       </header>
 
+      <AuthPanel
+        user={user}
+        loading={authLoading}
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+        onLogout={handleLogout}
+      />
+
       {error && (
         <div className="error-banner global-error" role="alert">
           <span>{error}</span>
@@ -183,7 +241,7 @@ export default function App() {
       <main className="layout-grid">
         <aside className="sidebar-column">
           <SummaryPanel summary={summary} loading={summaryLoading} />
-          <CreateTicketForm onCreate={handleCreate} />
+          <CreateTicketForm canEdit={canEdit} onCreate={handleCreate} />
         </aside>
 
         <section className="card tickets-column" aria-label="Tickets">
@@ -228,9 +286,11 @@ export default function App() {
           <TicketList
             tickets={ticketsPage?.items ?? []}
             page={ticketsPage?.page ?? page}
+            pageSize={PAGE_SIZE}
             totalPages={ticketsPage?.total_pages ?? 0}
             totalCount={ticketsPage?.total_count ?? 0}
             loading={listLoading}
+            canEdit={canEdit}
             busyTicketId={busyTicketId}
             onStatusChange={handleStatusChange}
             onDelete={handleDelete}

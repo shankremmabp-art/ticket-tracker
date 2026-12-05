@@ -6,13 +6,14 @@ import type {
 } from '../types/ticket'
 
 interface CreateTicketFormProps {
+  canEdit: boolean
   onCreate: (input: CreateTicketInput) => Promise<void>
 }
 
 const TITLE_MAX_LENGTH = 120
 const DESCRIPTION_MAX_LENGTH = 4000
 
-export function CreateTicketForm({ onCreate }: CreateTicketFormProps) {
+export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<TicketPriority>('medium')
@@ -83,6 +84,11 @@ export function CreateTicketForm({ onCreate }: CreateTicketFormProps) {
   return (
     <section className="card" aria-label="Create ticket">
       <h2>New Ticket</h2>
+      {!canEdit && (
+        <p className="lock-notice">
+          Sign in to create new support tickets.
+        </p>
+      )}
       <form className="ticket-form" onSubmit={handleSubmit} noValidate>
         <div className="field">
           <div className="field-label-row">
@@ -174,7 +180,11 @@ export function CreateTicketForm({ onCreate }: CreateTicketFormProps) {
           </div>
         )}
 
-        <button type="submit" className="btn-primary" disabled={submitting}>
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={!canEdit || submitting}
+        >
           {submitting ? 'Creating...' : 'Create Ticket'}
         </button>
       </form>

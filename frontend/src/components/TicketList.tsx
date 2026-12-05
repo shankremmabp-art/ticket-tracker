@@ -4,9 +4,11 @@ import type { Ticket, TicketStatus } from '../types/ticket'
 interface TicketListProps {
   tickets: Ticket[]
   page: number
+  pageSize: number
   totalPages: number
   totalCount: number
   loading: boolean
+  canEdit: boolean
   busyTicketId: number | null
   onStatusChange: (id: number, nextStatus: TicketStatus) => Promise<void>
   onDelete: (id: number) => Promise<void>
@@ -17,6 +19,12 @@ const PRIORITY_LABELS: Record<Ticket['priority'], string> = {
   low: 'Low',
   medium: 'Medium',
   high: 'High',
+}
+
+const STATUS_LABELS: Record<TicketStatus, string> = {
+  open: 'Open',
+  in_progress: 'In Progress',
+  closed: 'Closed',
 }
 
 function formatDate(isoString: string): string {
@@ -35,9 +43,11 @@ function formatDate(isoString: string): string {
 export function TicketList({
   tickets,
   page,
+  pageSize,
   totalPages,
   totalCount,
   loading,
+  canEdit,
   busyTicketId,
   onStatusChange,
   onDelete,
@@ -65,7 +75,8 @@ export function TicketList({
   return (
     <div className="ticket-list-wrapper">
       <ul className="ticket-list" aria-busy={loading}>
-        {tickets.map((ticket) => {
+        {tickets.map((ticket, index) => {
+          const serialNumber = (page - 1) * pageSize + index + 1
           const isBusy = busyTicketId === ticket.id
           const isConfirmingDelete = confirmDeleteId === ticket.id
 
@@ -73,7 +84,12 @@ export function TicketList({
             <li key={ticket.id} className="ticket-item">
               <div className="ticket-main">
                 <div className="ticket-title-row">
-                  <span className="ticket-id">#{ticket.id}</span>
+                  <span
+                    className="ticket-id"
+                    title={`Database ID: ${ticket.id}`}
+                  >
+                    #{serialNumber}
+                  </span>
                   <h3 className="ticket-title">{ticket.title}</h3>
                   <span className={`badge priority-${ticket.priority}`}>
                     {PRIORITY_LABELS[ticket.priority]}
@@ -91,57 +107,65 @@ export function TicketList({
               </div>
 
               <div className="ticket-actions">
-                <label className="sr-only" htmlFor={`status-${ticket.id}`}>
-                  Status for ticket {ticket.id}
-                </label>
-                <select
-                  id={`status-${ticket.id}`}
-                  className={`status-select status-${ticket.status}`}
-                  value={ticket.status}
-                  disabled={isBusy}
-                  onChange={(e) => {
-                    void onStatusChange(
-                      ticket.id,
-                      e.target.value as TicketStatus,
-                    )
-                  }}
-                >
-                  <option value="open">Open</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="closed">Closed</option>
-                </select>
-
-                {isConfirmingDelete ? (
-                  <div className="confirm-group">
-                    <button
-                      type="button"
-                      className="btn-danger"
+                {canEdit ? (
+                  <>
+                    <label className="sr-only" htmlFor={`status-${ticket.id}`}>
+                      Status for ticket {serialNumber}
+                    </label>
+                    <select
+                      id={`status-${ticket.id}`}
+                      className={`status-select status-${ticket.status}`}
+                      value={ticket.status}
                       disabled={isBusy}
-                      onClick={() => {
-                        setConfirmDeleteId(null)
-                        void onDelete(ticket.id)
+                      onChange={(e) => {
+                        void onStatusChange(
+                          ticket.id,
+                          e.target.value as TicketStatus,
+                        )
                       }}
                     >
-                      {isBusy ? 'Deleting...' : 'Confirm'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      disabled={isBusy}
-                      onClick={() => setConfirmDeleteId(null)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                      <option value="open">Open</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="closed">Closed</option>
+                    </select>
+
+                    {isConfirmingDelete ? (
+                      <div className="confirm-group">
+                        <button
+                          type="button"
+                          className="btn-danger"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setConfirmDeleteId(null)
+                            void onDelete(ticket.id)
+                          }}
+                        >
+                          {isBusy ? 'Deleting...' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-ghost-danger"
+                        disabled={isBusy}
+                        onClick={() => setConfirmDeleteId(ticket.id)}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn-ghost-danger"
-                    disabled={isBusy}
-                    onClick={() => setConfirmDeleteId(ticket.id)}
-                  >
-                    Delete
-                  </button>
+                  <span className={`badge status-pill status-${ticket.status}`}>
+                    {STATUS_LABELS[ticket.status]}
+                  </span>
                 )}
               </div>
             </li>

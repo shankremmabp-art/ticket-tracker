@@ -9,17 +9,107 @@ namespace TicketTracker.Tests;
 public sealed class TicketsApiTests : IClassFixture<TicketApiFactory>, IAsyncLifetime
 {
     private readonly TicketApiFactory _factory;
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
 
     public TicketsApiTests(TicketApiFactory factory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
     }
 
-    public Task InitializeAsync() => _factory.ResetDatabaseAsync();
+    public async Task InitializeAsync()
+    {
+        await _factory.ResetDatabaseAsync();
+        _client = await _factory.CreateAuthenticatedClientAsync();
+    }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public Task DisposeAsync()
+    {
+        _client.Dispose();
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task MutationEndpoints_WhenUnauthenticated_ReturnUnauthorizedProblemDetails()
+    {
+        using var anonClient = _factory.CreateClient();
+        await _factory.AttachCsrfTokenAsync(anonClient);
+
+        var postResponse = await anonClient.PostAsJsonAsync("/api/tickets", new
+        {
+            title = "Blocked ticket",
+            status = "open",
+            priority = "medium"
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, postResponse.StatusCode);
+        Assert.Equal("application/problem+json", postResponse.Content.Headers.ContentType?.MediaType);
+
+        var patchResponse = await anonClient.PatchAsJsonAsync("/api/tickets/1", new { status = "closed" });
+        Assert.Equal(HttpStatusCode.Unauthorized, patchResponse.StatusCode);
+
+        var deleteResponse = await anonClient.DeleteAsync("/api/tickets/1");
+        Assert.Equal(HttpStatusCode.Unauthorized, deleteResponse.StatusCode);
+
+        // Public read endpoints remain accessible.
+        var listResponse = await anonClient.GetAsync("/api/tickets");
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task MutationEndpoints_WithoutCsrfToken_ReturnBadRequestProblemDetails()
+    {
+        using var noCsrfClient = _factory.CreateClient();
+
+        var response = await noCsrfClient.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = "support_agent",
+            password = "StrongPassword123!"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task AuthLifecycle_RegisterMeLogoutAndLogin_WorksEndToEnd()
+    {
+        using var authClient = _factory.CreateClient();
+        await _factory.AttachCsrfTokenAsync(authClient);
+
+        var register = await authClient.PostAsJsonAsync("/api/auth/register", new
+        {
+            username = "alice.agent",
+            password = "SecurePass!2026"
+        });
+        Assert.Equal(HttpStatusCode.Created, register.StatusCode);
+        var user = await register.Content.ReadFromJsonAsync<AuthUserDto>(TicketApiFactory.JsonOptions);
+        Assert.NotNull(user);
+        Assert.Equal("alice.agent", user.Username);
+
+        var me = await authClient.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+
+        await _factory.AttachCsrfTokenAsync(authClient);
+        var logout = await authClient.PostAsync("/api/auth/logout", content: null);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+
+        var meAfterLogout = await authClient.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, meAfterLogout.StatusCode);
+
+        await _factory.AttachCsrfTokenAsync(authClient);
+        var badLogin = await authClient.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = "alice.agent",
+            password = "WrongPassword!"
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, badLogin.StatusCode);
+
+        var goodLogin = await authClient.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = "alice.agent",
+            password = "SecurePass!2026"
+        });
+        Assert.Equal(HttpStatusCode.OK, goodLogin.StatusCode);
+    }
 
     [Fact]
     public async Task CreateTicket_ReturnsCreated_AndPersistsWithTimestamps()
@@ -81,7 +171,6 @@ public sealed class TicketsApiTests : IClassFixture<TicketApiFactory>, IAsyncLif
         await CreateTicketAsync("Login button misaligned", "in_progress", "low");
         await CreateTicketAsync("Export CSV timeout", "closed", "medium");
 
-        // 1. Filter by status = in_progress
         var inProgress = await _client.GetFromJsonAsync<PagedResult<TicketDto>>(
             "/api/tickets?status=in_progress",
             TicketApiFactory.JsonOptions);
@@ -90,7 +179,6 @@ public sealed class TicketsApiTests : IClassFixture<TicketApiFactory>, IAsyncLif
         Assert.Equal(2, inProgress.TotalCount);
         Assert.All(inProgress.Items, t => Assert.Equal(TicketStatus.InProgress, t.Status));
 
-        // 2. Search by title (case-insensitive)
         var billing = await _client.GetFromJsonAsync<PagedResult<TicketDto>>(
             "/api/tickets?search=billing",
             TicketApiFactory.JsonOptions);
@@ -99,7 +187,6 @@ public sealed class TicketsApiTests : IClassFixture<TicketApiFactory>, IAsyncLif
         Assert.Equal(2, billing.TotalCount);
         Assert.All(billing.Items, t => Assert.Contains("Billing", t.Title));
 
-        // 3. Pagination (page 2 with pageSize 2 across 4 tickets)
         var page2 = await _client.GetFromJsonAsync<PagedResult<TicketDto>>(
             "/api/tickets?page=2&pageSize=2",
             TicketApiFactory.JsonOptions);

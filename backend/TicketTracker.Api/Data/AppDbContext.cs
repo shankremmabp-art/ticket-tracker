@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<AppUser> Users => Set<AppUser>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,6 +55,30 @@ public class AppDbContext : DbContext
             // Helpful indexes for status filtering and default chronological sorting.
             entity.HasIndex(t => t.Status);
             entity.HasIndex(t => t.CreatedAt);
+        });
+
+        modelBuilder.Entity<AppUser>(entity =>
+        {
+            entity.ToTable("Users");
+
+            entity.HasKey(u => u.Id);
+
+            entity.Property(u => u.Username)
+                .IsRequired()
+                .HasMaxLength(64);
+
+            entity.Property(u => u.PasswordHash)
+                .IsRequired()
+                .HasMaxLength(256);
+
+            entity.Property(u => u.Role)
+                .IsRequired()
+                .HasMaxLength(32);
+
+            entity.Property(u => u.CreatedAt)
+                .IsRequired();
+
+            entity.HasIndex(u => u.Username).IsUnique();
         });
     }
 

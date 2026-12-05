@@ -66,3 +66,19 @@ export interface ProblemDetails {
   detail?: string
   errors?: Record<string, string[]>
 }
+
+export interface AuthUser {
+  id: number
+  username: string
+  role: string
+  expires_at?: string | null
+}
+
+export interface AuthCredentialsInput {
+  username: string
+  password: string
+}
+
+export interface CsrfTokenResponse {
+  csrf_token: string
+}
