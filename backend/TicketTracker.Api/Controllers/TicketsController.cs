@@ -7,7 +7,6 @@ namespace TicketTracker.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Produces("application/json")]
 public sealed class TicketsController : ControllerBase
 {
     private readonly ITicketService _ticketService;
