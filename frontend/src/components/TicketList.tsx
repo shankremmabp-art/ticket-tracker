@@ -1,0 +1,181 @@
+import { useState } from 'react'
+import type { Ticket, TicketStatus } from '../types/ticket'
+
+interface TicketListProps {
+  tickets: Ticket[]
+  page: number
+  totalPages: number
+  totalCount: number
+  loading: boolean
+  busyTicketId: number | null
+  onStatusChange: (id: number, nextStatus: TicketStatus) => Promise<void>
+  onDelete: (id: number) => Promise<void>
+  onPageChange: (nextPage: number) => void
+}
+
+const PRIORITY_LABELS: Record<Ticket['priority'], string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+}
+
+function formatDate(isoString: string): string {
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) {
+    return isoString
+  }
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export function TicketList({
+  tickets,
+  page,
+  totalPages,
+  totalCount,
+  loading,
+  busyTicketId,
+  onStatusChange,
+  onDelete,
+  onPageChange,
+}: TicketListProps) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+
+  if (loading && tickets.length === 0) {
+    return (
+      <div className="state-box" role="status">
+        Loading tickets...
+      </div>
+    )
+  }
+
+  if (!loading && tickets.length === 0) {
+    return (
+      <div className="state-box">
+        No tickets match the current filter. Create a ticket or adjust your
+        search.
+      </div>
+    )
+  }
+
+  return (
+    <div className="ticket-list-wrapper">
+      <ul className="ticket-list" aria-busy={loading}>
+        {tickets.map((ticket) => {
+          const isBusy = busyTicketId === ticket.id
+          const isConfirmingDelete = confirmDeleteId === ticket.id
+
+          return (
+            <li key={ticket.id} className="ticket-item">
+              <div className="ticket-main">
+                <div className="ticket-title-row">
+                  <span className="ticket-id">#{ticket.id}</span>
+                  <h3 className="ticket-title">{ticket.title}</h3>
+                  <span className={`badge priority-${ticket.priority}`}>
+                    {PRIORITY_LABELS[ticket.priority]}
+                  </span>
+                </div>
+
+                {ticket.description && (
+                  <p className="ticket-description">{ticket.description}</p>
+                )}
+
+                <p className="ticket-dates">
+                  Created {formatDate(ticket.created_at)} · Updated{' '}
+                  {formatDate(ticket.updated_at)}
+                </p>
+              </div>
+
+              <div className="ticket-actions">
+                <label className="sr-only" htmlFor={`status-${ticket.id}`}>
+                  Status for ticket {ticket.id}
+                </label>
+                <select
+                  id={`status-${ticket.id}`}
+                  className={`status-select status-${ticket.status}`}
+                  value={ticket.status}
+                  disabled={isBusy}
+                  onChange={(e) => {
+                    void onStatusChange(
+                      ticket.id,
+                      e.target.value as TicketStatus,
+                    )
+                  }}
+                >
+                  <option value="open">Open</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="closed">Closed</option>
+                </select>
+
+                {isConfirmingDelete ? (
+                  <div className="confirm-group">
+                    <button
+                      type="button"
+                      className="btn-danger"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setConfirmDeleteId(null)
+                        void onDelete(ticket.id)
+                      }}
+                    >
+                      {isBusy ? 'Deleting...' : 'Confirm'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      disabled={isBusy}
+                      onClick={() => setConfirmDeleteId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-ghost-danger"
+                    disabled={isBusy}
+                    onClick={() => setConfirmDeleteId(ticket.id)}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+
+      <div className="pagination">
+        <span className="muted">
+          Showing {tickets.length} of {totalCount} ticket
+          {totalCount === 1 ? '' : 's'}
+        </span>
+        <div className="pagination-controls">
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={loading || page <= 1}
+            onClick={() => onPageChange(page - 1)}
+          >
+            Previous
+          </button>
+          <span className="page-indicator">
+            Page {page} of {Math.max(totalPages, 1)}
+          </span>
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={loading || page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
