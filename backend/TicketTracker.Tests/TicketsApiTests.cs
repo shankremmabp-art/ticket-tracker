@@ -49,6 +49,12 @@ public sealed class TicketsApiTests : IClassFixture<TicketApiFactory>, IAsyncLif
         var deleteResponse = await anonClient.DeleteAsync("/api/tickets/1");
         Assert.Equal(HttpStatusCode.Unauthorized, deleteResponse.StatusCode);
 
+        var suggestResponse = await anonClient.PostAsJsonAsync("/api/tickets/suggest", new
+        {
+            title = "Blocked suggest"
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, suggestResponse.StatusCode);
+
         // Public read endpoints remain accessible.
         var listResponse = await anonClient.GetAsync("/api/tickets");
         Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
@@ -251,6 +257,23 @@ public sealed class TicketsApiTests : IClassFixture<TicketApiFactory>, IAsyncLif
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
         Assert.NotNull(problem);
         Assert.Equal(404, problem.Status);
+    }
+
+    [Fact]
+    public async Task SuggestTicket_WhenAuthenticatedWithoutApiKey_ReturnsFallbackSuggestion()
+    {
+        var response = await _client.PostAsJsonAsync("/api/tickets/suggest", new
+        {
+            title = "Checkout payment returns 500 error",
+            description = "Customer jane@example.com cannot complete payment"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var suggestion = await response.Content.ReadFromJsonAsync<SuggestTicketResponse>(TicketApiFactory.JsonOptions);
+        Assert.NotNull(suggestion);
+        Assert.Equal(TicketPriority.High, suggestion.Priority);
+        Assert.Equal("fallback", suggestion.Source);
+        Assert.DoesNotContain("jane@example.com", suggestion.Summary);
     }
 
     private async Task<TicketDto> CreateTicketAsync(string title, string status, string priority)

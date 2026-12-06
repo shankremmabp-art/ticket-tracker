@@ -5,6 +5,8 @@ import type {
   CsrfTokenResponse,
   PagedResult,
   ProblemDetails,
+  SuggestTicketInput,
+  SuggestTicketResponse,
   Ticket,
   TicketListParams,
   TicketSummary,
@@ -192,6 +194,15 @@ export async function getTicketSummary(
 
 export async function createTicket(input: CreateTicketInput): Promise<Ticket> {
   return requestJson<Ticket>('/api/tickets', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function suggestTicket(
+  input: SuggestTicketInput,
+): Promise<SuggestTicketResponse> {
+  return requestJson<SuggestTicketResponse>('/api/tickets/suggest', {
     method: 'POST',
     body: JSON.stringify(input),
   })

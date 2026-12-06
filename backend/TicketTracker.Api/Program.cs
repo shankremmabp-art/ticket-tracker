@@ -23,6 +23,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // 2. Application Services (Dependency Injection)
 builder.Services.AddScoped<ITicketService, TicketService>();
+builder.Services.AddHttpClient<ITicketAiService, TicketAiService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
 builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
 builder.Services.AddSingleton<IJwtKeyProvider, JwtKeyProvider>();
 builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
