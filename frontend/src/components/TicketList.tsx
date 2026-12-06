@@ -13,6 +13,7 @@ interface TicketListProps {
   onStatusChange: (id: number, nextStatus: TicketStatus) => Promise<void>
   onDelete: (id: number) => Promise<void>
   onPageChange: (nextPage: number) => void
+  onPageSizeChange: (nextPageSize: number) => void
 }
 
 const PRIORITY_LABELS: Record<Ticket['priority'], string> = {
@@ -52,6 +53,7 @@ export function TicketList({
   onStatusChange,
   onDelete,
   onPageChange,
+  onPageSizeChange,
 }: TicketListProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
 
@@ -174,10 +176,26 @@ export function TicketList({
       </ul>
 
       <div className="pagination">
-        <span className="muted">
-          Showing {tickets.length} of {totalCount} ticket
-          {totalCount === 1 ? '' : 's'}
-        </span>
+        <div className="pagination-meta">
+          <span className="muted">
+            Showing {tickets.length} of {totalCount} ticket
+            {totalCount === 1 ? '' : 's'}
+          </span>
+          <label className="sr-only" htmlFor="page-size-select">
+            Tickets per page
+          </label>
+          <select
+            id="page-size-select"
+            className="page-size-select"
+            value={pageSize}
+            disabled={loading}
+            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+          >
+            <option value={5}>5 / page</option>
+            <option value={10}>10 / page</option>
+            <option value={20}>20 / page</option>
+          </select>
+        </div>
         <div className="pagination-controls">
           <button
             type="button"

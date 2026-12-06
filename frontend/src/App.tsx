@@ -25,7 +25,7 @@ import type {
 } from './types/ticket'
 import './App.css'
 
-const PAGE_SIZE = 6
+const DEFAULT_PAGE_SIZE = 5
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
@@ -38,6 +38,7 @@ export default function App() {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
 
   const [ticketsPage, setTicketsPage] = useState<PagedResult<Ticket> | null>(
     null,
@@ -82,7 +83,6 @@ export default function App() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchInput)
-      setPage(1)
     }, 250)
     return () => window.clearTimeout(timer)
   }, [searchInput])
@@ -96,7 +96,7 @@ export default function App() {
             status: statusFilter,
             search: debouncedSearch,
             page,
-            pageSize: PAGE_SIZE,
+            pageSize,
           },
           signal,
         )
@@ -113,7 +113,7 @@ export default function App() {
         setListLoading(false)
       }
     },
-    [statusFilter, debouncedSearch, page],
+    [statusFilter, debouncedSearch, page, pageSize],
   )
 
   const loadSummary = useCallback(async (signal?: AbortSignal) => {
@@ -189,8 +189,12 @@ export default function App() {
 
   async function handleCreate(input: CreateTicketInput) {
     await createTicket(input)
-    setPage(1)
-    await Promise.all([loadTickets(), loadSummary()])
+    if (page !== 1) {
+      setPage(1)
+      await loadSummary()
+    } else {
+      await Promise.all([loadTickets(), loadSummary()])
+    }
   }
 
   async function handleStatusChange(id: number, nextStatus: TicketStatus) {
@@ -344,7 +348,10 @@ export default function App() {
                   type="search"
                   value={searchInput}
                   placeholder="Search by title..."
-                  onChange={(e) => setSearchInput(e.target.value)}
+                  onChange={(e) => {
+                    setSearchInput(e.target.value)
+                    setPage(1)
+                  }}
                 />
               </div>
 
@@ -372,7 +379,7 @@ export default function App() {
           <TicketList
             tickets={ticketsPage?.items ?? []}
             page={ticketsPage?.page ?? page}
-            pageSize={PAGE_SIZE}
+            pageSize={pageSize}
             totalPages={ticketsPage?.total_pages ?? 0}
             totalCount={ticketsPage?.total_count ?? 0}
             loading={listLoading}
@@ -381,6 +388,10 @@ export default function App() {
             onStatusChange={handleStatusChange}
             onDelete={handleDelete}
             onPageChange={setPage}
+            onPageSizeChange={(nextSize) => {
+              setPageSize(nextSize)
+              setPage(1)
+            }}
           />
         </section>
       </main>
