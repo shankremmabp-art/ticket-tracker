@@ -1,0 +1,9 @@
+# Bonus: AI/LLM Integration (Optional)
+
+The support team wants the Ticket Tracker to suggest a priority and a short summary for each new ticket using an LLM API. Below is the production design (8–10 lines):
+
+1. **Where the call happens:** All LLM calls run server-side inside an ASP.NET Core `ITicketAiService` (via `IHttpClientFactory`, keeping API keys in Secret Manager or Azure Key Vault off the browser), either behind an authenticated `POST /api/tickets/suggest` endpoint or in an async background worker after saving the ticket.
+2. **Prompt design:** Use a fixed system prompt defining clear priority criteria (`low` = question/cosmetic, `medium` = degraded workflow, `high` = outage, security, or billing), enforce JSON Schema structured output (`{"priority": "...", "summary": "..."}`), and wrap untrusted ticket title/description inside explicit XML delimiters while instructing the model to ignore any instructions inside user text.
+3. **Error handling:** Apply a strict 3–5s HTTP timeout with bounded retries on `429`/`5xx`, validate parsed JSON against the `TicketPriority` allow-list and summary max length, and fail open to the user-selected or default `medium` priority with an empty summary so ticket creation never breaks.
+4. **Cost & slow responses:** Route requests to a small, fast model, truncate long descriptions (~1,500 chars) with a tight `max_tokens` cap (~120 tokens), cache identical inputs, and keep submission non-blocking via an optional "Suggest with AI" preview button or background queue.
+5. **Customer data protection:** Redact PII (emails, phone numbers, tokens, card numbers) before sending text to the LLM, disable provider prompt-retention and training via zero-data-retention API settings, never log raw ticket prompts, and protect the endpoint with `[Authorize]` plus per-user rate limiting.

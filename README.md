@@ -2,7 +2,7 @@
 
 Full-stack mini Support Ticket Tracker built with **ASP.NET Core 8 Web API**, **Entity Framework Core**, **SQL Server**, **xUnit**, and **React + TypeScript**.
 
-Part 2 code review answers are in [REVIEW.md](./REVIEW.md).
+Part 2 code review answers are in [REVIEW.md](./REVIEW.md), and the optional Bonus AI/LLM design answer is in [BONUS.md](./BONUS.md).
 
 ---
 
