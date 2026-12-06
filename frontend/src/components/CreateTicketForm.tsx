@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { suggestTicket } from '../api/ticketsApi'
 import type {
   CreateTicketInput,
-  SuggestTicketResponse,
   TicketPriority,
   TicketStatus,
 } from '../types/ticket'
@@ -24,10 +22,6 @@ export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
   const [descriptionError, setDescriptionError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [suggesting, setSuggesting] = useState(false)
-  const [suggestion, setSuggestion] = useState<SuggestTicketResponse | null>(
-    null,
-  )
 
   function validate(): boolean {
     let valid = true
@@ -55,31 +49,6 @@ export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
     return valid
   }
 
-  async function handleSuggest() {
-    setSubmitError(null)
-    if (!validate()) {
-      return
-    }
-
-    setSuggesting(true)
-    try {
-      const result = await suggestTicket({
-        title: title.trim(),
-        description: description.trim() ? description.trim() : null,
-      })
-      setPriority(result.priority)
-      setSuggestion(result)
-    } catch (error) {
-      setSubmitError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to generate AI suggestion.',
-      )
-    } finally {
-      setSuggesting(false)
-    }
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitError(null)
@@ -103,7 +72,6 @@ export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
       setStatus('open')
       setTitleError(null)
       setDescriptionError(null)
-      setSuggestion(null)
     } catch (error) {
       setSubmitError(
         error instanceof Error ? error.message : 'Failed to create ticket.',
@@ -144,7 +112,7 @@ export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
                 setTitleError(null)
               }
             }}
-            disabled={submitting || suggesting}
+            disabled={submitting}
           />
           {titleError && (
             <p className="field-error" role="alert">
@@ -167,7 +135,7 @@ export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
                 setDescriptionError(null)
               }
             }}
-            disabled={submitting || suggesting}
+            disabled={submitting}
           />
           {descriptionError && (
             <p className="field-error" role="alert">
@@ -183,7 +151,7 @@ export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
               id="ticket-priority"
               value={priority}
               onChange={(e) => setPriority(e.target.value as TicketPriority)}
-              disabled={submitting || suggesting}
+              disabled={submitting}
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
@@ -197,7 +165,7 @@ export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
               id="ticket-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as TicketStatus)}
-              disabled={submitting || suggesting}
+              disabled={submitting}
             >
               <option value="open">Open</option>
               <option value="in_progress">In Progress</option>
@@ -206,58 +174,19 @@ export function CreateTicketForm({ canEdit, onCreate }: CreateTicketFormProps) {
           </div>
         </div>
 
-        {suggestion && (
-          <div className="ai-suggest-box" role="status">
-            <div className="ai-suggest-header">
-              <strong>AI Suggestion</strong>
-              <span className="ai-source-badge">
-                {suggestion.source === 'llm' ? 'Live LLM' : 'Smart Fallback'}
-              </span>
-            </div>
-            <p className="ai-summary-text">{suggestion.summary}</p>
-            <div className="ai-suggest-actions">
-              <button
-                type="button"
-                className="btn-ghost btn-compact"
-                onClick={() => setDescription(suggestion.summary)}
-              >
-                Use as Description
-              </button>
-              <button
-                type="button"
-                className="btn-ghost btn-compact"
-                onClick={() => setSuggestion(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
-
         {submitError && (
           <div className="error-banner" role="alert">
             {submitError}
           </div>
         )}
 
-        <div className="form-actions">
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={!canEdit || submitting || suggesting}
-            onClick={() => void handleSuggest()}
-          >
-            {suggesting ? 'Suggesting...' : 'Suggest Priority & Summary'}
-          </button>
-
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={!canEdit || submitting || suggesting}
-          >
-            {submitting ? 'Creating...' : 'Create Ticket'}
-          </button>
-        </div>
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={!canEdit || submitting}
+        >
+          {submitting ? 'Creating...' : 'Create Ticket'}
+        </button>
       </form>
     </section>
   )

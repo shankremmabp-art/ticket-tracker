@@ -71,7 +71,6 @@ dotnet run --project backend/TicketTracker.Api --launch-profile http
 | `GET` | `/api/tickets/summary` | Public ticket counts per `status` and per `priority` (aggregated in SQL via `GROUP BY`) |
 | `GET` | `/api/tickets/{id}` | Public get ticket by ID (`404 ProblemDetails` if missing) |
 | `POST` | `/api/tickets` | Create a ticket (signed-in users only; `401` if anonymous, `400` on validation errors) |
-| `POST` | `/api/tickets/suggest` | Suggest priority & short summary via LLM (or safe fallback if `Ai__ApiKey` is unset), redacting PII (signed-in users only) |
 | `PUT` | `/api/tickets/{id}` | Full update of a ticket (signed-in users only) |
 | `PATCH` | `/api/tickets/{id}` | Partial update, e.g., changing status (signed-in users only) |
 | `DELETE` | `/api/tickets/{id}` | Delete a ticket (signed-in users only; `204 No Content` or `404 ProblemDetails`) |
@@ -124,7 +123,6 @@ npm run build
 * **Timestamps in UTC:** `created_at` and `updated_at` are managed server-side in UTC inside `AppDbContext.SaveChangesAsync` so clients cannot spoof timestamps and `created_at` remains immutable on updates.
 * **Title search uses parameterized `LIKE %term%`:** Escapes SQL wildcard characters (`\`, `%`, `_`, `[`) so user search input containing `%` or `_` is matched literally.
 * **Enum values are case-insensitive on query strings (`?status=in_progress`), strict string values in JSON bodies:** Integer enum values are rejected in JSON payloads so clients must pass valid status/priority names.
-* **Optional LLM API key (`Ai__ApiKey` / `GEMINI_API_KEY` / `OPENAI_API_KEY`):** If configured via environment variables or .NET User Secrets, `POST /api/tickets/suggest` calls the LLM API (`gemini-2.5-flash` or `gpt-4o-mini`) after redacting PII; if unset or unavailable, it fails safe to a deterministic heuristic fallback (`source: "fallback"`).
 
 ---
 

@@ -297,51 +297,6 @@
   background: #f8fafc;
 }
 
-.form-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.ai-suggest-box {
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
-  border-radius: 10px;
-  padding: 0.75rem 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.ai-suggest-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-  color: #0c4a6e;
-}
-
-.ai-source-badge {
-  background: #e0f2fe;
-  color: #0369a1;
-  font-size: 0.72rem;
-  font-weight: 650;
-  padding: 0.12rem 0.45rem;
-  border-radius: 999px;
-}
-
-.ai-summary-text {
-  font-size: 0.86rem;
-  color: #0f172a;
-}
-
-.ai-suggest-actions {
-  display: flex;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-}
-
 .layout-grid {
   display: grid;
   grid-template-columns: 360px 1fr;

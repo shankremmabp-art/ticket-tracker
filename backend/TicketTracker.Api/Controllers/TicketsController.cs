@@ -11,12 +11,10 @@ namespace TicketTracker.Api.Controllers;
 public sealed class TicketsController : ControllerBase
 {
     private readonly ITicketService _ticketService;
-    private readonly ITicketAiService _ticketAiService;
 
-    public TicketsController(ITicketService ticketService, ITicketAiService ticketAiService)
+    public TicketsController(ITicketService ticketService)
     {
         _ticketService = ticketService;
-        _ticketAiService = ticketAiService;
     }
 
     /// <summary>
@@ -95,22 +93,6 @@ public sealed class TicketsController : ControllerBase
     {
         var ticket = await _ticketService.GetByIdAsync(id, cancellationToken);
         return ticket is null ? TicketNotFound(id) : Ok(ticket);
-    }
-
-    /// <summary>
-    /// Suggests a priority and short summary for a draft ticket (signed-in users only).
-    /// </summary>
-    [HttpPost("suggest")]
-    [Authorize]
-    [ProducesResponseType(typeof(SuggestTicketResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<SuggestTicketResponse>> Suggest(
-        [FromBody] SuggestTicketRequest request,
-        CancellationToken cancellationToken)
-    {
-        var suggestion = await _ticketAiService.SuggestAsync(request, cancellationToken);
-        return Ok(suggestion);
     }
 
     /// <summary>

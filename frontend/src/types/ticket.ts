@@ -82,14 +82,3 @@ export interface AuthCredentialsInput {
 export interface CsrfTokenResponse {
   csrf_token: string
 }
-
-export interface SuggestTicketInput {
-  title: string
-  description: string | null
-}
-
-export interface SuggestTicketResponse {
-  priority: TicketPriority
-  summary: string
-  source: 'llm' | 'fallback' | string
-}
