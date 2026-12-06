@@ -4,9 +4,9 @@ using System.Text.Json.Serialization;
 namespace TicketTracker.Api.DTOs;
 
 /// <summary>
-/// Request payload for registering or signing in a user.
+/// Request payload for registering a new user account (enforces username and password policy).
 /// </summary>
-public sealed class AuthCredentialsRequest
+public sealed class RegisterRequest
 {
     [Required(ErrorMessage = "Username is required.")]
     [MinLength(3, ErrorMessage = "Username must be at least 3 characters.")]
@@ -18,6 +18,20 @@ public sealed class AuthCredentialsRequest
 
     [Required(ErrorMessage = "Password is required.")]
     [MinLength(8, ErrorMessage = "Password must be at least 8 characters.")]
+    [MaxLength(128, ErrorMessage = "Password cannot exceed 128 characters.")]
+    public string Password { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Request payload for signing in an existing user (checks required fields only).
+/// </summary>
+public sealed class LoginRequest
+{
+    [Required(ErrorMessage = "Username is required.")]
+    [MaxLength(64, ErrorMessage = "Username cannot exceed 64 characters.")]
+    public string Username { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Password is required.")]
     [MaxLength(128, ErrorMessage = "Password cannot exceed 128 characters.")]
     public string Password { get; set; } = string.Empty;
 }

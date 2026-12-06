@@ -24,19 +24,30 @@ export function LoginPage({
     setError(null)
 
     const trimmedUser = username.trim()
-    if (trimmedUser.length < 3) {
-      setError('Username must be at least 3 characters.')
-      return
-    }
-    if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUser)) {
-      setError(
-        'Username can only contain letters, digits, dots, underscores, or hyphens.',
-      )
-      return
-    }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.')
-      return
+    if (mode === 'login') {
+      if (!trimmedUser) {
+        setError('Please enter your username.')
+        return
+      }
+      if (!password) {
+        setError('Please enter your password.')
+        return
+      }
+    } else {
+      if (trimmedUser.length < 3) {
+        setError('Username must be at least 3 characters.')
+        return
+      }
+      if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUser)) {
+        setError(
+          'Username can only contain letters, digits, dots, underscores, or hyphens.',
+        )
+        return
+      }
+      if (password.length < 8) {
+        setError('Password must be at least 8 characters.')
+        return
+      }
     }
 
     setSubmitting(true)
@@ -161,7 +172,11 @@ export function LoginPage({
                     mode === 'login' ? 'current-password' : 'new-password'
                   }
                   value={password}
-                  placeholder="Minimum 8 characters"
+                  placeholder={
+                    mode === 'login'
+                      ? 'Enter your password'
+                      : 'Minimum 8 characters'
+                  }
                   onChange={(e) => {
                     setPassword(e.target.value)
                     if (error) setError(null)

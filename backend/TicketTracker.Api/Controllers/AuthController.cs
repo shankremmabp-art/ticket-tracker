@@ -73,7 +73,7 @@ public sealed class AuthController : ControllerBase
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AuthUserDto>> Register(
-        [FromBody] AuthCredentialsRequest request,
+        [FromBody] RegisterRequest request,
         CancellationToken cancellationToken)
     {
         var normalizedUsername = request.Username.Trim().ToLowerInvariant();
@@ -116,7 +116,7 @@ public sealed class AuthController : ControllerBase
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AuthUserDto>> Login(
-        [FromBody] AuthCredentialsRequest request,
+        [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
     {
         var normalizedUsername = request.Username.Trim().ToLowerInvariant();
