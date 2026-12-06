@@ -128,7 +128,7 @@ npm run build
 
 ## What I Would Improve With More Time
 
-1. **Authentication & Authorization:** Add user accounts, JWT/cookie authentication, and role-based permissions (`agent` vs `admin`).
+1. **Fine-Grained RBAC & Rate Limiting:** Expand the current JWT cookie authentication with role-based permissions (`agent` vs `admin`), refresh-token revocation, and `AddRateLimiter` protection on auth endpoints.
 2. **Database-backed SQL Server Integration Tests:** Add a Testcontainers SQL Server suite alongside the fast SQLite tests to catch SQL Server-specific collation or migration issues in CI.
 3. **Optimistic Concurrency (`RowVersion`):** Add a SQL Server `rowversion` concurrency token on `Ticket` to prevent lost updates when two support agents edit the same ticket simultaneously.
 4. **Frontend Component & E2E Tests:** Add Vitest + React Testing Library tests for form validation and Playwright end-to-end tests.
